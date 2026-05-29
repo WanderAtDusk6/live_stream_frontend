@@ -2,13 +2,19 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
-  useState,
   useEffect,
-  ReactNode,
+  useMemo,
+  useState,
+  type ReactNode,
 } from "react"
 
-type ContentType =
+// ============================================
+// Types
+// ============================================
+
+export type ContentType =
   | { type: "status"; content: string }
   | { type: "text"; content: string; italic?: boolean }
   | {
@@ -18,11 +24,11 @@ type ContentType =
       level: number
       children?: ContentType[]
     }
-  | { type: "divider"; content: string }
+  | { type: "divider" }
 
-type Theme = "tech-blue" | "tech-purple" | "tech-green" | "tech-red"
+export type Theme = "tech-blue" | "tech-purple" | "tech-green" | "tech-red"
 
-interface CarouselItem {
+export interface CarouselItem {
   id: number
   title: string
   theme: Theme
@@ -30,7 +36,16 @@ interface CarouselItem {
   image?: string
 }
 
-interface AppConfig {
+interface ScreenShareConfig {
+  video: {
+    cursor: string
+    displaySurface: "monitor" | "window" | "browser"
+  }
+  audio: boolean
+  pictureInPicture: boolean
+}
+
+export interface AppConfig {
   techScannerText: string
   carousel: {
     autoPlay: boolean
@@ -38,15 +53,12 @@ interface AppConfig {
     pauseOnHover: boolean
     data: CarouselItem[]
   }
-  screenShare: {
-    video: {
-      cursor: string
-      displaySurface: "monitor" | "window" | "browser"
-    }
-    audio: boolean
-    pictureInPicture: boolean
-  }
+  screenShare: ScreenShareConfig
 }
+
+// ============================================
+// Context
+// ============================================
 
 interface ContentContextType {
   config: AppConfig | null
@@ -55,30 +67,33 @@ interface ContentContextType {
   refresh: () => void
 }
 
-const ContentContext = createContext<ContentContextType>({
-  config: null,
-  loading: true,
-  error: null,
-  refresh: () => {},
-})
+const ContentContext = createContext<ContentContextType | null>(null)
 
 export function useContent() {
-  return useContext(ContentContext)
+  const ctx = useContext(ContentContext)
+  if (!ctx) {
+    throw new Error("useContent must be used within ContentProvider")
+  }
+  return ctx
 }
+
+// ============================================
+// Provider
+// ============================================
 
 export function ContentProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const fetchConfig = async () => {
+  const fetchConfig = useCallback(async () => {
     try {
       setLoading(true)
       const response = await fetch("/api/content")
       if (!response.ok) {
         throw new Error("Failed to fetch content")
       }
-      const data = await response.json()
+      const data = (await response.json()) as AppConfig
       setConfig(data)
       setError(null)
     } catch (err) {
@@ -86,19 +101,20 @@ export function ContentProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     fetchConfig()
-  }, [])
+  }, [fetchConfig])
+
+  const value = useMemo(
+    () => ({ config, loading, error, refresh: fetchConfig }),
+    [config, loading, error, fetchConfig]
+  )
 
   return (
-    <ContentContext.Provider
-      value={{ config, loading, error, refresh: fetchConfig }}
-    >
+    <ContentContext.Provider value={value}>
       {children}
     </ContentContext.Provider>
   )
 }
-
-export type { AppConfig, CarouselItem, ContentType, Theme }

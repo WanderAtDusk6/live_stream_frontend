@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useCallback, useRef, useState } from "react"
 import { appConfig } from "../../data"
 import { CornerHandle } from "./corner-handle"
 
@@ -12,36 +12,39 @@ export function MainArea({ className = "" }: MainAreaProps) {
   const [isSharing, setIsSharing] = useState(false)
   const [shareBtnText, setShareBtnText] = useState("共享屏幕")
   const videoRef = useRef<HTMLVideoElement>(null)
-  let mediaStream: MediaStream | null = null
+  const mediaStreamRef = useRef<MediaStream | null>(null)
 
-  const shareScreen = async () => {
+  const stopShare = useCallback(() => {
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop())
+      mediaStreamRef.current = null
+    }
+    setIsSharing(false)
+    setShareBtnText("共享屏幕")
+  }, [])
+
+  const shareScreen = useCallback(async () => {
     if (isSharing) {
       stopShare()
       return
     }
     try {
-      mediaStream = await navigator.mediaDevices.getDisplayMedia({
+      const stream = await navigator.mediaDevices.getDisplayMedia({
         video: appConfig.screenShare.video,
         audio: appConfig.screenShare.audio,
       })
-      if (videoRef.current) videoRef.current.srcObject = mediaStream
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream
+      }
+      mediaStreamRef.current = stream
       setIsSharing(true)
       setShareBtnText("停止共享")
-      mediaStream.getVideoTracks()[0].addEventListener("ended", stopShare)
+      stream.getVideoTracks()[0].addEventListener("ended", stopShare)
     } catch (error) {
       console.error("屏幕共享失败:", error)
       alert("屏幕共享失败: " + (error as Error).message)
     }
-  }
-
-  const stopShare = () => {
-    if (mediaStream) {
-      mediaStream.getTracks().forEach((track) => track.stop())
-      mediaStream = null
-    }
-    setIsSharing(false)
-    setShareBtnText("共享屏幕")
-  }
+  }, [isSharing, stopShare])
 
   return (
     <div className={`relative flex-1 ${className}`}>

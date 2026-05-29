@@ -14,129 +14,8 @@
 // ============================================
 
 import configData from "./config.json"
-
-export type ContentType =
-  | { type: "status"; content: string }
-  | { type: "text"; content: string; italic?: boolean }
-  | {
-      type: "task"
-      text: string
-      checked: boolean
-      level: number
-      children?: ContentType[]
-    }
-  | { type: "divider"; content: string }
-
-export type Theme = "tech-blue" | "tech-purple" | "tech-green" | "tech-red"
-
-export interface CarouselItem {
-  id: number
-  title: string
-  theme: Theme
-  content: ContentType[]
-  image?: string
-}
-
-function parseMarkdown(content: string): {
-  title: string
-  content: ContentType[]
-} {
-  const lines = content.split("\n")
-  const result: ContentType[] = []
-  let title = ""
-  let inComment = false
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]
-    const trimmed = line.trim()
-    if (!trimmed) continue
-
-    if (trimmed.startsWith("<!--")) {
-      inComment = true
-      if (trimmed.endsWith("-->")) {
-        inComment = false
-      }
-      continue
-    }
-
-    if (inComment) {
-      if (trimmed.endsWith("-->")) {
-        inComment = false
-      }
-      continue
-    }
-
-    if (trimmed.startsWith("# ")) {
-      title = trimmed.replace("# ", "").trim()
-      continue
-    }
-
-    if (trimmed === "---") {
-      result.push({ type: "divider", content: "---" })
-      continue
-    }
-
-    const leadingSpacesMatch = line.match(/^(\s*)- \[([ x])\] (.+)$/)
-    if (leadingSpacesMatch) {
-      const leadingSpaces = leadingSpacesMatch[1]
-      const level = Math.floor(leadingSpaces.length / 2)
-      result.push({
-        type: "task",
-        text: leadingSpacesMatch[3],
-        checked: leadingSpacesMatch[2] === "x",
-        level: level,
-      })
-      continue
-    }
-
-    if (trimmed.startsWith(">")) {
-      result.push({ type: "text", content: trimmed.replace(/^>\s*/, "") })
-      continue
-    }
-
-    let contentText = trimmed
-    let isItalic = false
-
-    if (trimmed.startsWith("*") && trimmed.endsWith("*")) {
-      contentText = trimmed.slice(1, -1)
-      isItalic = true
-    }
-
-    result.push({ type: "text", content: contentText, italic: isItalic })
-  }
-
-  const processedContent: ContentType[] = []
-  const levelStack: (ContentType & { type: "task" })[] = []
-
-  for (const item of result) {
-    if (item.type !== "task") {
-      processedContent.push(item)
-      continue
-    }
-
-    const task = item as ContentType & { type: "task" }
-
-    while (levelStack.length > task.level) {
-      levelStack.pop()
-    }
-
-    if (task.level === 0) {
-      processedContent.push(task)
-      levelStack.push(task)
-    } else {
-      const parent = levelStack[task.level - 1]
-      if (parent) {
-        if (!parent.children) {
-          parent.children = []
-        }
-        parent.children.push(task)
-      }
-      levelStack.push(task)
-    }
-  }
-
-  return { title, content: processedContent }
-}
+import type { CarouselItem, ContentType, Theme } from "@/components/live-stream/content-context"
+import { parseMarkdown } from "@/lib/markdown"
 
 const carouselContent1 = `# 关于主包
 
@@ -149,9 +28,6 @@ const carouselContent1 = `# 关于主包
 
 ---
 
-*Fake it till you make it*
-
----
 上方**SYSTEM ONLINE**时，可在弹幕与ai互动哦。`
 
 const carouselContent2 = `# 当前直播
