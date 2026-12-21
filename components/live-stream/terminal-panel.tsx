@@ -174,15 +174,6 @@ export function TerminalPanel({ className = "" }: TerminalPanelProps) {
         </div>
       </div>
 
-      <style>{`
-        @keyframes spin {
-          100% { transform: rotate(360deg); }
-        }
-        @keyframes wave {
-          0%, 100% { height: 20%; }
-          50% { height: 100%; }
-        }
-      `}</style>
     </div>
   )
 }
