@@ -32,8 +32,9 @@ pnpm-debug.log*
 # env files
 .env*.local
 
-# locally generated announcement data and uploaded images
+# locally generated announcement data, history archives, and uploaded images
 /data/studio.json
+/data/history/
 /data/uploads/
 
 # local launcher state and logs

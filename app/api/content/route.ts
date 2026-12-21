@@ -3,6 +3,7 @@ import {
   SCREEN_SHARE_CONFIG,
   studioDocumentSchema,
 } from "@/lib/studio"
+import { archiveStudioHistory } from "@/lib/studio-history"
 import { readStudioDocument, writeStudioDocument } from "@/lib/studio-server"
 
 export const dynamic = "force-dynamic"
@@ -45,6 +46,9 @@ export async function PUT(request: Request) {
 
   try {
     const saved = await writeStudioDocument(parsed.data)
+    await archiveStudioHistory(saved).catch((error) => {
+      console.error("Failed to archive studio history:", error)
+    })
     return NextResponse.json({ ...saved, screenShare: SCREEN_SHARE_CONFIG })
   } catch (error) {
     console.error("Failed to save studio content:", error)

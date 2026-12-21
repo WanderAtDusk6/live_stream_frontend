@@ -36,12 +36,13 @@
 
 保存是写本机文件，不是只放在浏览器内存里，也不是云同步。
 
-- `data/studio.json`：运行时的唯一公告数据源，由播控台校验后原子写入。首次运行时如果缺少它，会从旧的 `data/config.json` 和 `data/carousel-*.md` 迁移一次；之后旧文件仅作参考保留，不再被公告接口读取。
-- `data/uploads/`：上传的图片及原文件名清单，已加入 `.gitignore`；备份公告时请连同这个目录一起备份。
-- `app/api/content/route.ts`：`GET` 读取当前直播间配置（含公告）；`PUT` 校验并保存公告草稿。
+- `data/studio.json`：运行时的唯一公告数据源，由播控台校验后原子写入，已加入 `.gitignore`。首次运行时如果缺少它，会从旧的 `data/config.json` 和 `data/carousel-*.md` 迁移一次；之后旧文件仅作参考保留，不再被公告接口读取。
+- `data/history/YYYY-MM-DD.md`：按本地日期自动归档的每日公告历史（每天最多 1 个 Markdown 文件，已加入 `.gitignore`）。保存时会自动跳过无变化的重复提交，并将 10 分钟内的连续保存合并更新为一条快照，避免频繁保存产生大量文件。
+- `data/uploads/`：上传的图片及原文件名清单，已加入 `.gitignore`；备份公告时请连同 `data/studio.json`、`data/history/` 和这个目录一起备份。
+- `app/api/content/route.ts`：`GET` 读取当前直播间配置（含公告）；`PUT` 校验并保存公告草稿，同时更新当日历史归档。
 - `app/api/assets/route.ts`、`app/api/assets/[filename]/route.ts`：素材列表、上传和只读访问上传图片。
 
-相关实现集中在 `lib/studio.ts`（Zod 模型、默认值和限制）、`lib/studio-server.ts`（读写、迁移、素材）、`lib/markdown.ts`（旧格式迁移）、`components/live-stream/studio-desk.tsx`（独立播控台）、`studio-block-editor.tsx`、`asset-picker.tsx`、`carousel-section.tsx` 和 `tech-carousel-card.tsx`。
+相关实现集中在 `lib/studio.ts`（Zod 模型、默认值和限制）、`lib/studio-server.ts`（读写、迁移、素材）、`lib/studio-history.ts`（每日历史归档与合并）、`lib/markdown.ts`（旧格式迁移）、`components/live-stream/studio-desk.tsx`（独立播控台）、`studio-block-editor.tsx`、`asset-picker.tsx`、`carousel-section.tsx` 和 `tech-carousel-card.tsx`。
 
 ## 启动器说明
 

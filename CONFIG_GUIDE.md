@@ -102,9 +102,17 @@
 - `techScannerText` 仍由原直播间状态栏使用；播控台保存时会保留该字段。
 - 屏幕共享参数固定在代码的 `SCREEN_SHARE_CONFIG` 中，不写入 `studio.json`。
 
+### `data/history/`
+
+每次在播控台点击 **保存并生效** 时，会自动按本地日期把当前公告归档到 `data/history/YYYY-MM-DD.md`（每天最多 1 个 Markdown 文件，已加入 `.gitignore`）：
+
+- 内容与上次归档完全一致时会自动跳过，不写入重复记录。
+- 距离当日上一条归档不足 **10 分钟** 的连续保存，会直接原地更新该条快照的时间与内容，不会因频繁点保存而刷屏或生成大量文件。
+- 间隔超过 10 分钟后的新修改，会在当日文件中追加一个新的时间小节。
+
 ### `data/uploads/`
 
-上传的公告图片。原始文件名和内部文件名的对应关系保存在同目录的 `.manifest.json`。该目录已加入 `.gitignore`；需要备份或迁移时，请把 `data/studio.json` 和 `data/uploads/` 一起备份/迁移。
+上传的公告图片。原始文件名和内部文件名的对应关系保存在同目录的 `.manifest.json`。该目录已加入 `.gitignore`；需要备份或迁移时，请把 `data/studio.json`、`data/history/` 和 `data/uploads/` 一起备份/迁移。
 
 ## 上限与校验
 
