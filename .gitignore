@@ -13,6 +13,7 @@
 
 # next.js
 /.next/
+/.next-studio/
 /out/
 
 # production
@@ -30,6 +31,13 @@ pnpm-debug.log*
 
 # env files
 .env*.local
+
+# locally generated announcement data and uploaded images
+/data/studio.json
+/data/uploads/
+
+# local launcher state and logs
+/.runtime/
 
 # typescript
 *.tsbuildinfo
