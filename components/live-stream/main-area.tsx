@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useRef, useState } from "react"
-import { appConfig } from "../../data"
+import { SCREEN_SHARE_CONFIG } from "@/lib/studio"
+import { useContent } from "./content-context"
 import { CornerHandle } from "./corner-handle"
 
 interface MainAreaProps {
@@ -9,6 +10,8 @@ interface MainAreaProps {
 }
 
 export function MainArea({ className = "" }: MainAreaProps) {
+  const { config } = useContent()
+  const screenShare = config?.screenShare ?? SCREEN_SHARE_CONFIG
   const [isSharing, setIsSharing] = useState(false)
   const [shareBtnText, setShareBtnText] = useState("共享屏幕")
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -30,8 +33,8 @@ export function MainArea({ className = "" }: MainAreaProps) {
     }
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: appConfig.screenShare.video,
-        audio: appConfig.screenShare.audio,
+        audio: screenShare.audio,
+        video: screenShare.video,
       })
       if (videoRef.current) {
         videoRef.current.srcObject = stream
@@ -44,7 +47,7 @@ export function MainArea({ className = "" }: MainAreaProps) {
       console.error("屏幕共享失败:", error)
       alert("屏幕共享失败: " + (error as Error).message)
     }
-  }, [isSharing, stopShare])
+  }, [isSharing, screenShare, stopShare])
 
   return (
     <div className={`relative flex-1 ${className}`}>

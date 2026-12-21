@@ -1,75 +1,55 @@
 import { NextResponse } from "next/server"
-import fs from "fs"
-import path from "path"
-import { parseMarkdown } from "@/lib/markdown"
+import {
+  SCREEN_SHARE_CONFIG,
+  studioDocumentSchema,
+} from "@/lib/studio"
+import { readStudioDocument, writeStudioDocument } from "@/lib/studio-server"
 
-const DATA_DIR = path.join(process.cwd(), "data")
-
-type Theme = "tech-blue" | "tech-purple" | "tech-green" | "tech-red"
-
-interface CarouselConfig {
-  id: number
-  title?: string
-  theme: Theme
-  image?: string
-}
-
-interface ConfigData {
-  techScannerText: string
-  carouselAutoPlay: boolean
-  carouselInterval: number
-  carousel: CarouselConfig[]
-}
+export const dynamic = "force-dynamic"
+export const runtime = "nodejs"
 
 export async function GET() {
   try {
-    const configContent = fs.readFileSync(
-      path.join(DATA_DIR, "config.json"),
-      "utf-8"
-    )
-    const config: ConfigData = JSON.parse(configContent)
-
-    const carouselFiles = [
-      { id: 1, file: "carousel-1-about.md" },
-      { id: 2, file: "carousel-2-live.md" },
-      { id: 3, file: "carousel-3-tasks.md" },
-      { id: 4, file: "carousel-4-avatar.md" },
-    ]
-
-    const carouselData = carouselFiles.map(({ id, file }) => {
-      const content = fs.readFileSync(path.join(DATA_DIR, file), "utf-8")
-      const parsed = parseMarkdown(content)
-      const cardConfig = config.carousel.find((c) => c.id === id)!
-      return {
-        id,
-        title: cardConfig.title || parsed.title || "未命名",
-        theme: cardConfig.theme,
-        content: parsed.content,
-        image: cardConfig.image,
-      }
-    })
-
-    return NextResponse.json({
-      techScannerText: config.techScannerText || "SYSTEM ONLINE",
-      carousel: {
-        autoPlay: config.carouselAutoPlay !== false,
-        interval: config.carouselInterval || 8000,
-        pauseOnHover: false,
-        data: carouselData,
-      },
-      screenShare: {
-        video: {
-          cursor: "always",
-          displaySurface: "monitor" as const,
-        },
-        audio: false,
-        pictureInPicture: false,
-      },
-    })
+    const config = await readStudioDocument()
+    return NextResponse.json({ ...config, screenShare: SCREEN_SHARE_CONFIG })
   } catch (error) {
-    console.error("Error reading content files:", error)
+    console.error("Failed to read studio content:", error)
     return NextResponse.json(
-      { error: "Failed to load content" },
+      { error: "读取公告失败，请检查 data/studio.json 或刷新重试。" },
+      { status: 500 }
+    )
+  }
+}
+
+export async function PUT(request: Request) {
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: "请求内容不是有效的 JSON。" }, { status: 400 })
+  }
+
+  const parsed = studioDocumentSchema.safeParse(body)
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: "公告内容校验失败，请检查后重试。",
+        issues: parsed.error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      },
+      { status: 400 }
+    )
+  }
+
+  try {
+    const saved = await writeStudioDocument(parsed.data)
+    return NextResponse.json({ ...saved, screenShare: SCREEN_SHARE_CONFIG })
+  } catch (error) {
+    console.error("Failed to save studio content:", error)
+    return NextResponse.json(
+      { error: "保存失败，未写入新内容。请稍后重试。" },
       { status: 500 }
     )
   }

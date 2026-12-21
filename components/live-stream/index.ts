@@ -10,5 +10,3 @@ export { CollapsibleItem } from "./collapsible-item"
 export { ControlPanel } from "./control-panel"
 export { LiveStreamLayout } from "./live-stream-layout"
 export { LiveStreamPage } from "./live-stream-page"
-
-export { carouselData, appConfig } from "../../data"

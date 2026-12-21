@@ -1,134 +1,72 @@
+import { createId, type StudioBlock } from "@/lib/studio"
+
 /**
- * Shared markdown parser for carousel content.
- * Converts simple markdown to structured ContentType[].
- *
- * Supported syntax:
- *   # Heading       → title
- *   ---             → divider
- *   - [ ] task      → unchecked task
- *   - [x] task      → checked task
- *   > quote         → text (quote prefix stripped)
- *   **bold**        → inline bold (preserved as HTML)
- *   *italic*        → inline italic (preserved as HTML)
- *   `code`          → inline code (preserved as HTML)
+ * Converts the legacy Markdown notes into the editable block format.
+ * The old files are kept untouched as a read-only migration source.
  */
-
-export type ContentType =
-  | { type: "status"; content: string }
-  | { type: "text"; content: string; italic?: boolean }
-  | {
-      type: "task"
-      text: string
-      checked: boolean
-      level: number
-      children?: ContentType[]
-    }
-  | { type: "divider"; content?: never }
-
-function processInlineMarkdown(text: string): string {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold">$1</strong>')
-    .replace(/(?<!\*)\*([^*]+?)\*(?!\*)/g, '<em>$1</em>')
-    .replace(/`([^`]+?)`/g, '<code class="rounded-sm bg-white/10 px-1">$1</code>')
-}
-
-export function parseMarkdown(
-  content: string
-): { title: string; content: ContentType[] } {
-  const lines = content.replace(/\r\n/g, "\n").split("\n")
-  const items: ContentType[] = []
+export function parseMarkdownToBlocks(markdown: string): {
+  title: string
+  blocks: StudioBlock[]
+} {
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n")
+  const blocks: StudioBlock[] = []
   let title = ""
   let inComment = false
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]
+  for (const rawLine of lines) {
+    let line = rawLine
+
+    // Strip single-line and multi-line HTML comments before parsing content.
+    if (inComment) {
+      const end = line.indexOf("-->")
+      if (end === -1) continue
+      inComment = false
+      line = line.slice(end + 3)
+    }
+
+    while (line.includes("<!--")) {
+      const start = line.indexOf("<!--")
+      const end = line.indexOf("-->", start + 4)
+      if (end === -1) {
+        inComment = true
+        line = line.slice(0, start)
+        break
+      }
+      line = line.slice(0, start) + line.slice(end + 3)
+    }
+
     const trimmed = line.trim()
     if (!trimmed) continue
 
-    // HTML comments
-    if (trimmed.startsWith("<!--")) {
-      inComment = true
-      if (trimmed.endsWith("-->")) inComment = false
-      continue
-    }
-    if (inComment) {
-      if (trimmed.endsWith("-->")) inComment = false
-      continue
-    }
-
-    // Heading
     if (trimmed.startsWith("# ")) {
       title = trimmed.replace(/^#\s+/, "").trim()
       continue
     }
 
-    // Comment-out marker: line ending with -->
-    if (trimmed.endsWith("-->")) {
+    if (/^-{3,}$/.test(trimmed)) {
+      blocks.push({ id: createId("block"), type: "divider" })
       continue
     }
 
-    // Task list item
     const taskMatch = line.match(/^(\s*)- \[([ xX])\] (.+)$/)
     if (taskMatch) {
-      const leadingSpaces = taskMatch[1]
-      const level = Math.floor(leadingSpaces.length / 2)
-      items.push({
+      const level = Math.min(2, Math.floor(taskMatch[1].length / 2))
+      blocks.push({
+        id: createId("block"),
         type: "task",
-        text: processInlineMarkdown(taskMatch[3]),
+        text: taskMatch[3].trim(),
         checked: taskMatch[2].toLowerCase() === "x",
         level,
       })
       continue
     }
 
-    // Blockquote
-    if (trimmed.startsWith(">")) {
-      const quoteText = trimmed.replace(/^>\s*/, "")
-      items.push({ type: "text", content: processInlineMarkdown(quoteText) })
-      continue
-    }
-
-    // Plain text
-    let contentText = trimmed
-    let isItalic = false
-    if (trimmed.startsWith("*") && trimmed.endsWith("*") && trimmed.length > 2) {
-      contentText = trimmed.slice(1, -1)
-      isItalic = true
-    }
-    items.push({
+    blocks.push({
+      id: createId("block"),
       type: "text",
-      content: processInlineMarkdown(contentText),
-      italic: isItalic,
+      content: trimmed.replace(/^>\s*/, ""),
     })
   }
 
-  // Build task hierarchy
-  const result: ContentType[] = []
-  const levelStack: (ContentType & { type: "task" })[] = []
-
-  for (const item of items) {
-    if (item.type !== "task") {
-      result.push(item)
-      continue
-    }
-    const task = item as ContentType & { type: "task" }
-
-    while (levelStack.length > task.level) {
-      levelStack.pop()
-    }
-
-    if (task.level === 0) {
-      result.push(task)
-      levelStack.push(task)
-    } else {
-      const parent = levelStack[task.level - 1]
-      if (parent) {
-        if (!parent.children) parent.children = []
-        parent.children.push(task)
-      }
-      levelStack.push(task)
-    }
-  }
-
-  return { title, content: result }
+  return { title, blocks }
 }

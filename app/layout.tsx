@@ -4,6 +4,7 @@ import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { Toaster } from "@/components/ui/sonner"
 
 // 配置元数据（SEO）
 export const metadata: Metadata = {
@@ -42,6 +43,7 @@ export default function RootLayout({
         */}
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
           <TooltipProvider>{children}</TooltipProvider>
+          <Toaster theme="dark" position="top-center" />
         </ThemeProvider>
       </body>
     </html>
